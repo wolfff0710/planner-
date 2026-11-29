@@ -261,6 +261,14 @@ li{padding:16px}
 .statlink svg{width:16px;height:16px;flex:none}
 .dwrap{max-width:1500px}
 .banner{padding:14px 16px;margin-bottom:14px;border:1px dashed rgba(88,215,238,.3);border-radius:16px;color:var(--mu);font-size:14px}.banner a{color:var(--cy)}
+.tg{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}.tg:last-child{border-bottom:0}
+.tgn{flex:1 1 140px;min-width:120px}
+.sw{width:32px;height:32px;padding:0;border-radius:10px;border:2px solid rgba(255,255,255,.14);background:var(--sw);cursor:pointer;box-shadow:0 0 14px -4px var(--sw);transition:transform .15s,border-color .2s}
+.sw:hover{transform:scale(1.08)}.sw.on{border-color:#fff}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,32px);gap:8px;width:100%;max-width:460px;padding:10px 0 4px}
+.tagnew{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px dashed rgba(255,255,255,.12)}
+.tagnew #tnName{flex:1 1 160px}
+@media(pointer:coarse){.sw{width:40px;height:40px}.pal{grid-template-columns:repeat(auto-fill,40px)}}
 .foot{margin-top:22px;text-align:center;font-size:12px;color:var(--mu);opacity:.78;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px}
 .flnk{font:inherit;color:var(--cy);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.flnk:hover{color:var(--gr)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:rgba(10,14,16,.94);border:1px solid rgba(88,215,238,.45);box-shadow:0 18px 40px -14px #000,0 0 24px -8px rgba(88,215,238,.45);font-size:13px;color:var(--tx);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -314,7 +322,7 @@ select.in{height:42px;max-width:190px;padding:0 10px}select.in option{background
           <div class="kp"><small>Lectures</small><b id="k5">–</b><em id="k5d"></em></div>
         </div>
         <div class="sg2">
-          <div class="sc"><div class="hd"><h2>Daily study</h2><div class="lg"><span style="--c:var(--cy)"><i class="dot"></i>Physics</span><span style="--c:var(--gr)"><i class="dot"></i>Chemistry</span><span style="--c:var(--bl)"><i class="dot"></i>Maths</span><span style="--c:var(--lc)"><i class="dot"></i>Lecture</span></div></div><div id="sDaily"></div><div class="stip" id="sTip">Tap a bar for details</div></div>
+          <div class="sc"><div class="hd"><h2>Daily study</h2><div class="lg" id="slg"></div></div><div id="sDaily"></div><div class="stip" id="sTip">Tap a bar for details</div></div>
           <div class="sc"><div class="hd"><h2>Subject split</h2></div><div id="sSplit"></div></div>
         </div>
         <div class="sc"><div class="hd"><h2>Consistency</h2><span class="mu" id="hmsub"></span></div><div class="hm" id="hm"></div></div>
@@ -324,6 +332,16 @@ select.in{height:42px;max-width:190px;padding:0 10px}select.in option{background
           <div class="sc"><div class="hd"><h2>Recent</h2></div><div id="sRec"></div></div>
           <div class="sc"><div class="hd"><h2>Most repeated</h2></div><div id="sTop"></div></div>
         </div>
+    <section class="sc" id="tagsCard">
+      <div class="hd"><h2>Filters</h2><span class="mu">Rename, recolour or add filters · the planner uses them too</span></div>
+      <div id="tagList"></div>
+      <div class="tagnew">
+        <input class="in" id="tnName" placeholder="New filter name" maxlength="20" autocomplete="off">
+        <select class="in" id="tnKind" aria-label="How the new filter counts"><option value="study">Counts as study</option><option value="rest">Counts as rest</option><option value="other">Not counted</option></select>
+        <button class="btn" id="tnAdd" type="button">Add filter</button>
+        <div class="pal" id="tnPal"></div>
+      </div>
+    </section>
   </main>
   <footer class="foot"><span>Reads the data the planner saves on this device · nothing leaves your browser</span></footer>
 </div>
@@ -337,11 +355,15 @@ const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const todayK=()=>ymd(new Date());
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':''):m+'m'};
-const SUB={P:{n:'Physics',c:'var(--cy)'},C:{n:'Chemistry',c:'var(--gr)'},M:{n:'Maths',c:'var(--bl)'},L:{n:'Lecture',c:'var(--lc)'}};
+const DEF_TAGS=[{id:'P',name:'Physics',color:'#58D7EE',kind:'study'},{id:'C',name:'Chemistry',color:'#9EF0B8',kind:'study'},{id:'M',name:'Maths',color:'#E0557A',kind:'study'},{id:'L',name:'Lecture',color:'#B58AF0',kind:'study'},{id:'R',name:'Rest',color:'#D885D6',kind:'rest'},{id:'O',name:'Other',color:'#8A979B',kind:'other'}];
+const normTags=a=>{const L=(Array.isArray(a)?a:[]).filter(t=>t&&typeof t.id==='string'&&t.id),d=DEF_TAGS.map(x=>({...x,...(L.find(t=>t.id===x.id)||{}),id:x.id})),c=L.filter(t=>!DEF_TAGS.some(x=>x.id===t.id));return [...d,...c].map(t=>({id:t.id,name:String(t.name||'Tag').replace(/[<>&"']/g,'').slice(0,20)||'Tag',color:/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#8A979B',kind:['study','rest','other'].includes(t.kind)?t.kind:'other'}))};
+let TAGS=[],SSUB=[];const SUBT={},SUB=new Proxy(SUBT,{get:(o,k)=>o[k]||o.O});
+function applyTags(){TAGS=normTags(S.tags);Object.keys(SUBT).forEach(k=>delete SUBT[k]);TAGS.forEach(t=>SUBT[t.id]={n:t.name,c:t.color,k:t.kind});SSUB=TAGS.filter(t=>t.kind==='study').map(t=>t.id);$('#slg').innerHTML=SSUB.map(s=>`<span style="--c:${SUB[s].c}"><i class="dot"></i>${SUB[s].n}</span>`).join('')}
+applyTags();
 
-let SR=30;const SSUB=['P','C','M','L'],dd=a=>Math.max(0,+a.dur||0),addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x},hrs=m=>(m/60).toFixed(m>=600?0:1)+'h';
-function dstat(k){const d=S.days[k],o={k,plan:0,done:0,n:0,nd:0,focus:0,by:{P:0,C:0,M:0,L:0}};if(!d)return o;o.focus=+d.focus||0;(d.tasks||[]).filter(a=>SSUB.includes(a.s)).forEach(a=>{o.plan+=dd(a);o.n++;if(a.done){o.done+=dd(a);o.nd++;o.by[a.s]+=dd(a)}});return o}
-function dagg(f,n){const r={plan:0,done:0,n:0,nd:0,focus:0,by:{P:0,C:0,M:0,L:0},days:[]};for(let i=0;i<n;i++){const s=dstat(ymd(addD(f,i)));r.days.push(s);['plan','done','n','nd','focus'].forEach(x=>r[x]+=s[x]);SSUB.forEach(x=>r.by[x]+=s.by[x])}return r}
+let SR=30;const dd=a=>Math.max(0,+a.dur||0),addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x},hrs=m=>(m/60).toFixed(m>=600?0:1)+'h';
+function dstat(k){const d=S.days[k],o={k,plan:0,done:0,n:0,nd:0,focus:0,by:Object.fromEntries(SSUB.map(x=>[x,0]))};if(!d)return o;o.focus=+d.focus||0;(d.tasks||[]).filter(a=>SSUB.includes(a.s)).forEach(a=>{o.plan+=dd(a);o.n++;if(a.done){o.done+=dd(a);o.nd++;o.by[a.s]+=dd(a)}});return o}
+function dagg(f,n){const r={plan:0,done:0,n:0,nd:0,focus:0,by:Object.fromEntries(SSUB.map(x=>[x,0])),days:[]};for(let i=0;i<n;i++){const s=dstat(ymd(addD(f,i)));r.days.push(s);['plan','done','n','nd','focus'].forEach(x=>r[x]+=s[x]);SSUB.forEach(x=>r.by[x]+=s.by[x])}return r}
 const dl=(el,c,p,u)=>{if(!c&&!p){el.textContent='';el.className='';return}if(!p){el.textContent='new this period';el.className='up';return}const q=Math.round((c-p)/p*100);el.textContent=(q>=0?'▲ ':'▼ ')+Math.abs(q)+'% vs prev '+u;el.className=q>=0?'up':'dn'};
 function dstreak(){const t0=parse(todayK());let n=0,d=new Date(t0);if(!dstat(ymd(d)).done)d=addD(d,-1);while(dstat(ymd(d)).done>0){n++;d=addD(d,-1)}let b=0,r=0;const ks=Object.keys(S.days).sort();if(ks.length)for(let x=parse(ks[0]);x<=t0;x=addD(x,1)){if(dstat(ymd(x)).done>0){r++;b=Math.max(b,r)}else r=0}return{n,b}}
 function sdaily(days){const W=640,H=200,L=32,B=20,T=6,iw=W-L-4,ih=H-B-T,mx=Math.max(60,...days.map(d=>Math.max(d.done,d.plan))),st=mx<=180?30:mx<=360?60:mx<=720?120:180,tp=Math.ceil(mx/st)*st,y=v=>T+ih-v/tp*ih,bw=iw/days.length,gp=Math.min(4,bw*.25),ev=Math.ceil(days.length/8);let g='';
@@ -367,8 +389,36 @@ $('#srange').onclick=e=>{const b=e.target.closest('button');if(!b)return;SR=+b.d
 
 
 $('#nodata').hidden=Object.keys(S.days).some(k=>{const s=dstat(k);return s.n||s.focus});
-renderStats();
-window.addEventListener('storage',e=>{if(e.key===KEY)renderStats()});
+
+/* filter editor */
+const PAL=[['Berry red','#C2416C'],['Red','#E0533C'],['Orange','#F59E2D'],['Yellow','#FACC15'],['Olive green','#A3B83B'],['Lime green','#65C15C'],['Green','#2BA86A'],['Mint green','#38B2AC'],['Teal','#2596BE'],['Sky blue','#3B82F6'],['Light blue','#6C8EEF'],['Blue','#4F6BED'],['Grape','#8B5CF6'],['Violet','#A855F7'],['Lavender','#D885D6'],['Magenta','#DB5AA4'],['Salmon','#E87A7A'],['Charcoal','#6B7280'],['Gray','#9CA3AF'],['Taupe','#B8A89A']];
+const KIND={study:'Counts as study',rest:'Counts as rest',other:'Not counted'},BUILT=DEF_TAGS.map(t=>t.id);
+let newColor='#8B5CF6',openId=null,delId=null,delT=null;
+const swHTML=sel=>PAL.map(([n,h])=>`<button type="button" class="sw${sel&&sel.toLowerCase()===h.toLowerCase()?' on':''}" style="--sw:${h}" data-c="${h}" title="${n}" aria-label="${n}"></button>`).join('');
+function persist(fn){let c=null;try{c=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(OLD)||'null')}catch(e){}if(!c||typeof c!=='object')c=S;if(!c.days||typeof c.days!=='object')c.days={};fn(c);try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}S=c;applyTags()}
+const setTags=f=>{persist(c=>{c.tags=f(normTags(c.tags))});renderTags();renderStats()};
+function renderTags(){
+  $('#tagList').innerHTML=TAGS.map(t=>`<div class="tg" data-id="${t.id}"><button type="button" class="sw on" style="--sw:${t.color}" data-act="pal" aria-label="Change colour of ${t.name}"></button><input class="in tgn" value="${t.name}" maxlength="20" data-act="name" aria-label="Filter name"><select class="in" data-act="kind" aria-label="How this filter counts">${Object.entries(KIND).map(([k,v])=>`<option value="${k}"${t.kind===k?' selected':''}>${v}</option>`).join('')}</select>${BUILT.includes(t.id)?'':`<button type="button" class="btn g" data-act="del">${delId===t.id?'Tap again to delete':'Delete'}</button>`}${openId===t.id?`<div class="pal">${swHTML(t.color)}</div>`:''}</div>`).join('');
+  $('#tnPal').innerHTML=swHTML(newColor);
+}
+$('#tagList').addEventListener('click',e=>{
+  const row=e.target.closest('.tg');if(!row)return;const id=row.dataset.id,sw=e.target.closest('.sw'),del=e.target.closest('[data-act="del"]');
+  if(sw&&sw.dataset.act==='pal'){openId=openId===id?null:id;renderTags();return}
+  if(sw&&sw.dataset.c){setTags(a=>a.map(x=>x.id===id?{...x,color:sw.dataset.c}:x));return}
+  if(del){if(delId!==id){delId=id;clearTimeout(delT);delT=setTimeout(()=>{delId=null;renderTags()},3000);renderTags();return}
+    delId=null;persist(c=>{c.tags=normTags(c.tags).filter(x=>x.id!==id);const fix=a=>{if(a&&a.s===id)a.s='O'};Object.values(c.days).forEach(x=>(x.tasks||[]).forEach(fix));(c.lec||[]).forEach(fix);(c.tpls||[]).forEach(p=>(p.tasks||[]).forEach(fix))});renderTags();renderStats()}
+});
+$('#tagList').addEventListener('input',e=>{
+  if(e.target.dataset.act!=='name')return;const id=e.target.closest('.tg').dataset.id,v=e.target.value.replace(/[<>&"']/g,'').trim().slice(0,20);if(!v)return;
+  persist(c=>{c.tags=normTags(c.tags).map(x=>x.id===id?{...x,name:v}:x)});renderStats()
+});
+$('#tagList').addEventListener('change',e=>{if(e.target.dataset.act==='kind'){const id=e.target.closest('.tg').dataset.id;setTags(a=>a.map(x=>x.id===id?{...x,kind:e.target.value}:x))}});
+$('#tnPal').addEventListener('click',e=>{const b=e.target.closest('.sw');if(b){newColor=b.dataset.c;renderTags()}});
+$('#tnAdd').onclick=()=>{const n=$('#tnName').value.replace(/[<>&"']/g,'').trim().slice(0,20);if(!n){$('#tnName').focus();return}
+  setTags(a=>[...a,{id:'t'+Date.now().toString(36),name:n,color:newColor,kind:$('#tnKind').value}]);$('#tnName').value=''};
+$('#tnName').onkeydown=e=>{if(e.key==='Enter')$('#tnAdd').click()};
+renderTags();renderStats();
+window.addEventListener('storage',e=>{if(e.key===KEY){try{S=Object.assign({days:{},lec:[],tpls:[]},JSON.parse(e.newValue))}catch(x){return}applyTags();renderTags();renderStats()}});
 </script>
 </body>
 </html>
